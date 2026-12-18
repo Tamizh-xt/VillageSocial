@@ -1,98 +1,92 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, ActivityIndicator, BackHandler } from 'react-native';
+import { useAuth } from '@/context/AuthContext';
+import { usePosts } from '@/context/PostContext';
+import { HomeScreen } from '@/components/HomeScreen';
+import { MapScreen } from '@/components/MapScreen';
+import { MessagesScreen } from '@/components/MessagesScreen';
+import { ProfileScreen } from '@/components/ProfileScreen';
+import { LoginScreen } from '@/components/LoginScreen';
+import { BottomNav } from '@/components/BottomNav';
+import { CreatePostModal } from '@/components/CreatePostModal';
+import { CommentsModal } from '@/components/CommentsModal';
+import { NotificationsScreen } from '@/components/NotificationsScreen';
+import { UserProfileModal } from '@/components/UserProfileModal';
+import { VillageTheme } from '@/constants/theme';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function AppEntry() {
+  const { currentUser, isLoading } = useAuth();
+  const { selectedTab, goBack } = usePosts();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
+  // Handle Android hardware back button for navigation between sections and closing modals
+  useEffect(() => {
+    const onBackPress = () => {
+      // If user is not logged in, allow standard back action
+      if (!currentUser) return false;
+      // Navigate to previous section or close open modal/card
+      return goBack();
+    };
+
+    const backHandlerSubscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      onBackPress
+    );
+
+    return () => backHandlerSubscription.remove();
+  }, [currentUser, goBack]);
+
+  if (isLoading) {
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={VillageTheme.colors.primary} />
+      </View>
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
+  // If user is not logged in, show login / account registration screen
+  if (!currentUser) {
+    return <LoginScreen />;
+  }
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <View style={styles.container}>
+      <View style={styles.content}>
+        {selectedTab === 'home' && <HomeScreen />}
+        {selectedTab === 'map' && <MapScreen />}
+        {selectedTab === 'messages' && <MessagesScreen />}
+        {selectedTab === 'profile' && <ProfileScreen />}
+      </View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+      {/* Post Modal accessible from the '+' Post button in BottomNav */}
+      <CreatePostModal />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      {/* Comments Modal Popup for viewing & posting comments */}
+      <CommentsModal />
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      {/* Notifications Modal accessible from top-right Alerts bell */}
+      <NotificationsScreen />
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      {/* Pop-up Card for viewing others' profile with Direct Message button */}
+      <UserProfileModal />
+
+      {/* Persistent Bottom Navigation: Home, Map, Post (+), Messages, Profile */}
+      <BottomNav />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: VillageTheme.colors.background,
   },
-  safeArea: {
+  content: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  loadingContainer: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: VillageTheme.colors.background,
   },
 });
